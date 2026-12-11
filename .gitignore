@@ -1,0 +1,21 @@
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Variables de entorno y claves
+.env
+
+# Caché de Python y Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# Caché local de soccerdata (evita subir gigas de HTML crudo al repo)
+soccerdata/
+
+# Sistemas operativos / IDEs
+.DS_Store
+Thumbs.db
+.vscode/
