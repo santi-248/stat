@@ -1,0 +1,47 @@
+{
+    "INT-Champions League": {
+      "FBref": "Champions League",
+      "season_start": "Aug",
+      "season_end": "May"
+    },
+    "INT-Europa League": {
+      "FBref": "Europa League",
+      "season_start": "Aug",
+      "season_end": "May"
+    },
+    "INT-Conference League": {
+      "FBref": "Conference League",
+      "season_start": "Aug",
+      "season_end": "May"
+    },
+    "ARG-Liga Profesional": {
+      "FBref": "Primera División",
+      "season_start": "Jan",
+      "season_end": "Dec"
+    },
+    "ARG-Copa Argentina": {
+      "FBref": "Copa Argentina",
+      "season_start": "Jan",
+      "season_end": "Dec"
+    },
+    "BRA-Serie A": {
+      "FBref": "Série A",
+      "season_start": "Apr",
+      "season_end": "Dec"
+    },
+    "BRA-Copa do Brasil": {
+      "FBref": "Copa do Brasil",
+      "season_start": "Feb",
+      "season_end": "Nov"
+    },
+    "INT-Copa Libertadores": {
+      "FBref": "Copa Libertadores",
+      "season_start": "Feb",
+      "season_end": "Nov"
+    },
+    "INT-Copa Sudamericana": {
+      "FBref": "Copa Sudamericana",
+      "season_start": "Mar",
+      "season_end": "Nov"
+    }
+  }

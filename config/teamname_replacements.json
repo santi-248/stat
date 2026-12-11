@@ -1,0 +1,21 @@
+{
+    "Atlético Madrid": ["Ath Madrid", "Atletico Madrid", "Club Atlético de Madrid"],
+    "Manchester United": ["Manchester Utd", "Man United", "Man Utd"],
+    "Manchester City": ["Man City"],
+    "Newcastle United": ["Newcastle Utd", "Newcastle"],
+    "Nottingham Forest": ["Nott'ham Forest", "Nottm Forest"],
+    "Paris Saint-Germain": ["Paris S-G", "PSG"],
+    "Internazionale": ["Inter", "Inter Milan"],
+    "Boca Juniors": ["CA Boca Juniors", "Boca"],
+    "River Plate": ["CA River Plate", "River"],
+    "Racing Club": ["Racing Club de Avellaneda", "Racing"],
+    "Independiente": ["CA Independiente"],
+    "San Lorenzo": ["CA San Lorenzo de Almagro"],
+    "Estudiantes": ["Estudiantes de La Plata", "Estudiantes LP"],
+    "Vélez Sarsfield": ["CA Vélez Sarsfield", "Velez Sarsfield"],
+    "Talleres": ["CA Talleres", "Talleres de Córdoba"],
+    "Flamengo": ["CR Flamengo"],
+    "Palmeiras": ["SE Palmeiras"],
+    "São Paulo": ["Sao Paulo", "São Paulo FC"],
+    "Atlético Mineiro": ["Atlético-MG", "Atletico Mineiro"]
+  }
