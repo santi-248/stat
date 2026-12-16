@@ -164,7 +164,12 @@ def derive_match_probabilities(
     }
 
 
-def evaluate_player_props(player_df: pd.DataFrame, team_name: str, min_sample: int = 3) -> list[dict]:
+def evaluate_player_props(
+    player_df: pd.DataFrame,
+    team_name: str,
+    min_sample: int = 3,
+    upcoming_venue: str = "ALL",
+) -> list[dict]:
     """
     Calcula frecuencias empíricas y probabilidad Poisson para mercados de jugadores
     (remates, remates al arco, faltas cometidas) en apariciones de >= 45 min.
@@ -186,8 +191,13 @@ def evaluate_player_props(player_df: pd.DataFrame, team_name: str, min_sample: i
 
         avg_min = round(float(grp["minutes"].mean()), 1)
         for col, label, lines in props_specs:
-            mean_val = float(grp[col].mean())
-            if mean_val <= 0.15:
+            if col not in grp.columns:
+                continue
+            try:
+                mean_val = float(grp[col].mean())
+            except (TypeError, ValueError):
+                continue
+            if not np.isfinite(mean_val) or mean_val <= 0.15:
                 continue
 
             for line in lines:
@@ -196,14 +206,68 @@ def evaluate_player_props(player_df: pd.DataFrame, team_name: str, min_sample: i
                 pois_prob = float(1.0 - poisson.cdf(int(line), mean_val))
                 prob_model = round(0.55 * emp_prob + 0.45 * pois_prob, 4)
 
+                venue_hits, venue_n = 0, 0
+                venue_label = "Local" if upcoming_venue == "HOME" else "Visita" if upcoming_venue == "AWAY" else "Muestra"
+                if "is_home" in grp.columns and upcoming_venue in {"HOME", "AWAY"}:
+                    want_home = 1 if upcoming_venue == "HOME" else 0
+                    venue_grp = grp[grp["is_home"].astype(int) == want_home]
+                    venue_n = int(len(venue_grp))
+                    venue_hits = int((venue_grp[col] > line).sum()) if venue_n else 0
+
+                history = []
+                ordered = grp.sort_values("match_date", ascending=False) if "match_date" in grp.columns else grp
+                for _, hrow in ordered.iterrows():
+                    raw_val = hrow[col]
+                    numeric_val = None
+                    try:
+                        if pd.notna(raw_val):
+                            numeric_val = float(raw_val)
+                    except (TypeError, ValueError):
+                        numeric_val = None
+                    if numeric_val is not None and not np.isfinite(numeric_val):
+                        numeric_val = None
+                    value = int(numeric_val) if numeric_val is not None else 0
+                    is_home = 0
+                    try:
+                        if "is_home" in hrow.index and pd.notna(hrow["is_home"]):
+                            is_home = int(hrow["is_home"])
+                    except (TypeError, ValueError):
+                        is_home = 0
+                    opponent = "-"
+                    if "opponent" in hrow.index and pd.notna(hrow["opponent"]):
+                        opponent = str(hrow["opponent"])
+                    minutes = 0
+                    try:
+                        if "minutes" in hrow.index and pd.notna(hrow["minutes"]):
+                            minutes = int(hrow["minutes"])
+                    except (TypeError, ValueError):
+                        minutes = 0
+                    date_txt = str(hrow["match_date"])[:10] if "match_date" in hrow.index else "-"
+                    history.append({
+                        "date": date_txt,
+                        "opponent": opponent,
+                        "venue": "L" if is_home == 1 else "V",
+                        "minutes": minutes,
+                        "value": value,
+                        "hit": bool(numeric_val > line) if numeric_val is not None else False,
+                    })
+
                 if prob_model >= 0.50:
                     results.append({
                         "team": team_name,
                         "player": player_name,
                         "market": f"{label} Over {line}",
+                        "stat_key": col,
+                        "line": line,
                         "avg_per_match": round(mean_val, 2),
                         "avg_minutes": avg_min,
                         "hits": f"{hits}/{n}",
+                        "hits_n": hits,
+                        "sample_n": n,
+                        "venue_label": venue_label,
+                        "venue_hits": venue_hits,
+                        "venue_n": venue_n,
+                        "history": history,
                         "prob_model": prob_model,
                         "fair_odds": round(1.0 / prob_model, 2),
                     })

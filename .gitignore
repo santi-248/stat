@@ -5,6 +5,12 @@ env/
 
 # Variables de entorno y claves
 .env
+.env.*
+!.env.example
+.streamlit/
+.streamlit/secrets.toml
+*.key
+*.pem
 
 # Caché de Python y Jupyter
 __pycache__/
@@ -14,6 +20,12 @@ __pycache__/
 
 # Caché local de soccerdata (evita subir gigas de HTML crudo al repo)
 soccerdata/
+downloaded_files/
+
+# Archivos temporales de SQLite
+*.db-journal
+*.db-wal
+*.db-shm
 
 # Sistemas operativos / IDEs
 .DS_Store

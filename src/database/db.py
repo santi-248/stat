@@ -115,7 +115,7 @@ def init_db(db_path: Path = DB_PATH) -> None:
 
     with get_connection(db_path) as conn:
         conn.executescript(schema_sql)
-    print(f"[OK] Base de datos inicializada en: {db_path}")
+    print("[OK] Base de datos lista")
 
 
 if __name__ == "__main__":

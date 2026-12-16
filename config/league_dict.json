@@ -1,47 +1,63 @@
 {
-    "INT-Champions League": {
-      "FBref": "Champions League",
-      "season_start": "Aug",
-      "season_end": "May"
-    },
-    "INT-Europa League": {
-      "FBref": "Europa League",
-      "season_start": "Aug",
-      "season_end": "May"
-    },
-    "INT-Conference League": {
-      "FBref": "Conference League",
-      "season_start": "Aug",
-      "season_end": "May"
-    },
-    "ARG-Liga Profesional": {
-      "FBref": "Primera División",
-      "season_start": "Jan",
-      "season_end": "Dec"
-    },
-    "ARG-Copa Argentina": {
-      "FBref": "Copa Argentina",
-      "season_start": "Jan",
-      "season_end": "Dec"
-    },
-    "BRA-Serie A": {
-      "FBref": "Série A",
-      "season_start": "Apr",
-      "season_end": "Dec"
-    },
-    "BRA-Copa do Brasil": {
-      "FBref": "Copa do Brasil",
-      "season_start": "Feb",
-      "season_end": "Nov"
-    },
-    "INT-Copa Libertadores": {
-      "FBref": "Copa Libertadores",
-      "season_start": "Feb",
-      "season_end": "Nov"
-    },
-    "INT-Copa Sudamericana": {
-      "FBref": "Copa Sudamericana",
-      "season_start": "Mar",
-      "season_end": "Nov"
-    }
+  "INT-Champions League": {
+    "FBref": "UEFA Champions League",
+    "Sofascore": "UEFA Champions League",
+    "sofascore_id": 7,
+    "season_start": "Aug",
+    "season_end": "May"
+  },
+  "INT-Europa League": {
+    "FBref": "UEFA Europa League",
+    "Sofascore": "UEFA Europa League",
+    "sofascore_id": 679,
+    "season_start": "Aug",
+    "season_end": "May"
+  },
+  "INT-Conference League": {
+    "FBref": "UEFA Conference League",
+    "Sofascore": "UEFA Conference League",
+    "sofascore_id": 17015,
+    "season_start": "Aug",
+    "season_end": "May"
+  },
+  "ARG-Liga Profesional": {
+    "FBref": "Liga Profesional de Fútbol Argentina",
+    "Sofascore": "Liga Profesional de Fútbol",
+    "sofascore_id": 155,
+    "season_start": "Jan",
+    "season_end": "Dec"
+  },
+  "ARG-Copa Argentina": {
+    "Sofascore": "Copa Argentina",
+    "sofascore_id": 1024,
+    "season_start": "Jan",
+    "season_end": "Dec"
+  },
+  "BRA-Serie A": {
+    "FBref": "Campeonato Brasileiro Série A",
+    "Sofascore": "Brasileirão Série A",
+    "sofascore_id": 325,
+    "season_start": "Apr",
+    "season_end": "Dec"
+  },
+  "BRA-Copa do Brasil": {
+    "Sofascore": "Copa do Brasil",
+    "sofascore_id": 373,
+    "season_start": "Feb",
+    "season_end": "Dec"
+  },
+  "INT-Copa Libertadores": {
+    "FBref": "Copa Libertadores de América",
+    "Sofascore": "CONMEBOL Libertadores",
+    "sofascore_id": 384,
+    "season_start": "Feb",
+    "season_end": "Nov"
+  },
+  "INT-Copa Sudamericana": {
+    "FBref": "Copa CONMEBOL Sudamericana",
+    "Sofascore": "CONMEBOL Sudamericana",
+    "sofascore_id": 480,
+    "season_start": "Mar",
+    "season_end": "Nov"
   }
+}
