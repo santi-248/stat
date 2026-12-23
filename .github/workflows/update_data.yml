@@ -1,9 +1,10 @@
 name: Update stat.db
 
 on:
-  schedule:
-    # Corre todos los dias a las 10:00 y 22:00 UTC (07:00 y 19:00 hora Argentina)
-    - cron: "0 10,22 * * *"
+  # Programacion desactivada temporalmente hasta subir la base fusionada inicial
+  # al GitHub Release `data-latest` y verificar su descarga por SHA-256.
+  # schedule:
+  #   - cron: "0 10,22 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -29,20 +30,30 @@ jobs:
     timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: "1"
+      DATA_RELEASE_TAG: "data-latest"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install --no-cache-dir -r requirements.txt
+
+      - name: Download current stat.db from GitHub Release (fail fast)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/download_db.py --repo "${{ github.repository }}" --tag "$DATA_RELEASE_TAG" --out data/stat.db
+          cp data/stat.db data/stat-prev.db
 
       - name: Sync stats incremental (FBref / Sofascore)
         if: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'stats' || inputs.mode == 'all') }}
@@ -56,9 +67,13 @@ jobs:
         run: |
           python -m scripts.update_all --mode odds
 
-      - name: Commit and push updated stat.db
+      - name: Validate updated stat.db against previous copy
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/stat.db
-          git diff --cached --quiet || (git commit -m "chore(data): automated odds and stats update" && git push)
+          python scripts/validate_db.py --db data/stat.db --previous data/stat-prev.db --max-drop-pct 5.0
+          sha256sum data/stat.db | awk '{print $1}' > data/stat.db.sha256
+
+      - name: Upload updated stat.db and backup to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$DATA_RELEASE_TAG" data/stat-prev.db data/stat.db data/stat.db.sha256 --clobber
