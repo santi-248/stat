@@ -611,7 +611,9 @@ def render_history(pick: dict) -> None:
         '<table class="hist-table">'
         "<thead><tr>"
         "<th>Fecha</th><th>Rival</th><th>Condición L/V</th>"
-        "<th>Minutos jugados</th><th>Valor obtenido</th><th>Cumplió</th>"
+        "<th>Minutos jugados</th>"
+        f"<th>{escape('Stat lograda' if pick.get('entity_type') == 'player' else 'Valor obtenido')}</th>"
+        "<th>Cumplió</th>"
         "</tr></thead>"
         f"<tbody>{''.join(rows_html)}</tbody></table>"
     )
@@ -647,7 +649,7 @@ def render_pick_card(
                     <div class="pick-entity">{escape(entity)}</div>
                 </div>
                 <div class="{badge_cls}">
-                    {escape(f"{hits_n}/{sample_n}")}
+                    {escape(f"L{sample_n}: {hits_n}/{sample_n}")}
                     <small>{escape(f"{pct}%")}</small>
                 </div>
             </div>
@@ -752,7 +754,7 @@ def render_picks_tab(
     _metric_grid([
         ("Picks mostrados", str(len(picks)), f"Ventana móvil L{window}"),
         ("Mercados de equipo", str(team_count), "1X2 · Goles · BTTS"),
-        ("Player props", str(player_count), "Remates · Al arco · Faltas"),
+        ("Player props", str(player_count), "Remates · Al arco · Faltas · Tarjetas"),
         ("Con EV+ automático", str(ev_count), f"Filtro EV ≥ {min_ev:+.1f}%"),
     ])
 
@@ -789,7 +791,7 @@ def render_scanner_tab(
 ) -> None:
     st.markdown('<div class="section-title">Scanner EV+ con cuotas automáticas</div>', unsafe_allow_html=True)
     kind = valid_market_kind(market_kind)
-    if kind in {"PLAYER", "SHOTS", "SOT", "FOULS"}:
+    if kind in {"PLAYER", "SHOTS", "SOT", "FOULS", "CARDS"}:
         st.markdown(
             '<div class="info-box">El scanner automático cubre mercados de equipo con cuotas de '
             "Bet365, Betano y 1xBet. Para player props usa la pestaña PICKS DESTACADOS o "
@@ -1184,6 +1186,7 @@ def main() -> None:
                     "SHOTS": "Remates",
                     "SOT": "Remates al arco",
                     "FOULS": "Faltas",
+                    "CARDS": "Tarjetas",
                 }
                 selected_kind = st.selectbox(
                     "TIPO DE PICK",

@@ -42,6 +42,11 @@ def main() -> None:
         default=25,
         help="Maximo de partidos nuevos por liga para descargar box-score (default: 25)",
     )
+    parser.add_argument(
+        "--debug-books",
+        action="store_true",
+        help="Imprimir los bookmakers reales devueltos por The Odds API",
+    )
     args = parser.parse_args()
 
     if args.mode in {"all", "stats"}:
@@ -64,7 +69,7 @@ def main() -> None:
     if args.mode in {"all", "odds"}:
         odds = None
         try:
-            odds = OddsCollector()
+            odds = OddsCollector(debug_books=args.debug_books)
             for lg in ACTIVE_LEAGUES:
                 try:
                     odds.sync_league_odds(lg)

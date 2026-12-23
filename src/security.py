@@ -30,7 +30,7 @@ BOOK_LABELS = {"bet365": "Bet365", "betano": "Betano", "onexbet": "1xBet"}
 ALLOWED_VENUES = frozenset({"ALL", "HOME", "AWAY"})
 ALLOWED_MARKETS = frozenset({"h2h", "totals", "btts"})
 ALLOWED_MARKET_KINDS = frozenset(
-    {"ALL", "TEAM", "PLAYER", "1X2", "GOALS", "BTTS", "SHOTS", "SOT", "FOULS"}
+    {"ALL", "TEAM", "PLAYER", "1X2", "GOALS", "BTTS", "SHOTS", "SOT", "FOULS", "CARDS"}
 )
 LEAGUE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _\-]{0,80}$")
 MATCH_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _\-\.]{0,120}$")
@@ -124,15 +124,28 @@ def assert_table(name: str) -> str:
     return name
 
 
+_BOOKMAKER_ALIASES = {
+    "bet365": "bet365",
+    "betano": "betano",
+    "betano_uk": "betano",
+    "betano_ro": "betano",
+    "betano_br": "betano",
+    "onexbet": "onexbet",
+    "1xbet": "onexbet",
+}
+
+
 def canonical_bookmaker(raw: object) -> str | None:
-    key = str(raw or "").strip().lower()
+    key = str(raw or "").strip().lower().replace(" ", "_")
     if not key:
         return None
+    if key in _BOOKMAKER_ALIASES:
+        return _BOOKMAKER_ALIASES[key]
     if key.startswith("bet365"):
         return "bet365"
     if key.startswith("betano"):
         return "betano"
-    if key in {"onexbet", "1xbet"} or key.startswith("onexbet") or key.startswith("1xbet"):
+    if key.startswith("onexbet") or key.startswith("1xbet"):
         return "onexbet"
     return None
 

@@ -117,10 +117,22 @@ def _frac(label: str, hits: int, sample: int) -> str:
     return f"{label}: {hits}/{sample} ({pct}%)"
 
 
-def _worthy(hits: int, sample: int, prob: float, best_ev: float | None, min_ev: float) -> bool:
+def _worthy(
+    hits: int,
+    sample: int,
+    prob: float,
+    best_ev: float | None,
+    min_ev: float,
+    entity_type: str = "team",
+) -> bool:
     rate = (hits / sample) if sample else 0.0
-    if sample >= 4 and rate >= 0.60:
-        return True
+    if entity_type == "player":
+        # ScoutPicks: una muestra corta es válida si la frecuencia histórica es alta.
+        if sample >= 2 and rate >= 0.75:
+            return True
+    else:
+        if sample >= 4 and rate >= 0.60:
+            return True
     if best_ev is not None and best_ev >= min_ev:
         return True
     if sample >= 4 and prob >= 0.65:
@@ -293,7 +305,7 @@ def analyze_match(
 
 def _make_pick(base: dict, quotes: dict, prob: float, hits: int, sample: int, min_ev: float) -> dict | None:
     books, best_name, best_ev = _books_payload(prob, quotes)
-    if not _worthy(hits, sample, prob, best_ev, min_ev):
+    if not _worthy(hits, sample, prob, best_ev, min_ev, str(base.get("entity_type") or "team")):
         return None
     base.update({
         "prob_model": round(prob, 4),
@@ -502,7 +514,7 @@ def _player_picks(analysis: dict, window: int, min_ev: float) -> list[dict]:
                 "date": info["date"],
                 "market": market,
                 "market_code": "player",
-                "freq_window": _frac(f"L{window}", prop["hits_n"], prop["sample_n"]),
+                "freq_window": _frac(f"L{prop['sample_n']}", prop["hits_n"], prop["sample_n"]),
                 "freq_venue": _frac(prop["venue_label"], prop["venue_hits"], prop["venue_n"]),
                 "freq_avg": f"Prom: {prop['avg_per_match']}/partido",
                 "history": prop.get("history") or [],
@@ -515,12 +527,21 @@ def _player_picks(analysis: dict, window: int, min_ev: float) -> list[dict]:
         )
         if built:
             picks.append(built)
-    picks.sort(key=lambda item: item["prob_model"], reverse=True)
+
+    def _solidity(item: dict) -> tuple:
+        sample = int(item.get("sample_n") or 0)
+        hits = int(item.get("hits_n") or 0)
+        rate = (hits / sample) if sample else 0.0
+        return (sample, rate, float(item.get("prob_model") or 0.0))
+
+    picks.sort(key=_solidity, reverse=True)
     return picks[:3]
 
 
 def _market_kind(pick: dict) -> str:
     if pick["entity_type"] == "player":
+        if "Tarjetas" in pick["market"]:
+            return "CARDS"
         if "Faltas" in pick["market"]:
             return "FOULS"
         if "Remates al arco" in pick["market"]:
@@ -587,16 +608,28 @@ def build_featured_picks(
     elif kind != "ALL":
         picks = [p for p in picks if _market_kind(p) == kind]
 
-    def sort_key(pick: dict) -> tuple:
+    def team_sort_key(pick: dict) -> tuple:
         ev = pick["ev_pct_best"] if pick["ev_pct_best"] is not None else -100.0
         return (ev, pick["prob_model"])
 
-    picks.sort(key=sort_key, reverse=True)
+    def player_sort_key(pick: dict) -> tuple:
+        # Primero los picks con muestra más grande y mayor porcentaje de acierto.
+        sample = int(pick.get("sample_n") or 0)
+        hits = int(pick.get("hits_n") or 0)
+        rate = (hits / sample) if sample else 0.0
+        return (sample, rate, float(pick.get("prob_model") or 0.0))
+
+    team_picks = [p for p in picks if p["entity_type"] == "team"]
+    player_picks = [p for p in picks if p["entity_type"] == "player"]
+    team_picks.sort(key=team_sort_key, reverse=True)
+    player_picks.sort(key=player_sort_key, reverse=True)
     if kind == "ALL":
-        team_picks = [p for p in picks if p["entity_type"] == "team"][:20]
-        player_picks = [p for p in picks if p["entity_type"] == "player"][:20]
-        return team_picks + player_picks
-    return picks[:40]
+        return team_picks[:20] + player_picks[:20]
+    if kind == "PLAYER":
+        return player_picks[:40]
+    if kind == "TEAM":
+        return team_picks[:40]
+    return team_picks[:40] + player_picks[:40]
 
 
 def scan_all_edges(

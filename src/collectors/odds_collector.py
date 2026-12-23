@@ -39,7 +39,11 @@ ODDS_API_SPORT_KEYS = {
     "INT-Copa Sudamericana": "soccer_conmebol_copa_sudamericana",
 }
 ALLOWED_SPORT_KEYS = frozenset(ODDS_API_SPORT_KEYS.values())
-REQUEST_BOOKS = "bet365,betano,betano_uk,onexbet"
+# Incluye todas las variantes regionales conocidas; cualquier clave se normaliza
+# localmente con canonical_bookmaker() hacia CANONICAL_BOOKS.
+REQUEST_BOOKS = "bet365,betano,betano_uk,betano_ro,betano_br,onexbet,1xbet"
+# regions="eu,uk" cuesta 1 credito por mercado/region y cubre Bet365, Betano y 1xBet.
+ODDS_REGIONS = "eu,uk"
 _ALLOWED_SELECTIONS = {
     "h2h": frozenset({"HOME", "DRAW", "AWAY"}),
     "totals": frozenset({"Over", "Under"}),
@@ -48,12 +52,13 @@ _ALLOWED_SELECTIONS = {
 
 
 class OddsCollector:
-    def __init__(self, db_path: Path | None = None):
+    def __init__(self, db_path: Path | None = None, debug_books: bool = False):
         self.db_path = Path(db_path) if db_path is not None else DB_PATH
         init_db(self.db_path)
         self.api_key = read_secret("THE_ODDS_API_KEY")
         self.conn = get_connection(self.db_path)
         self.mapper = TeamMapper(self.conn)
+        self.debug_books = bool(debug_books)
 
     def close(self) -> None:
         try:
@@ -68,9 +73,9 @@ class OddsCollector:
         market_list = parse_markets(markets)
         url = f"https://api.the-odds-api.com/v4/sports/{sport_key}/odds"
         attempts = [
-            {"regions": "eu,uk", "markets": market_list, "bookmakers": REQUEST_BOOKS},
-            {"regions": "eu,uk", "markets": "h2h,totals", "bookmakers": REQUEST_BOOKS},
-            {"regions": "eu,uk", "markets": "h2h,totals"},
+            {"regions": ODDS_REGIONS, "markets": market_list, "bookmakers": REQUEST_BOOKS},
+            {"regions": ODDS_REGIONS, "markets": "h2h,totals", "bookmakers": REQUEST_BOOKS},
+            {"regions": ODDS_REGIONS, "markets": "h2h,totals"},
         ]
         last_status = None
         for extra in attempts:
@@ -282,6 +287,29 @@ class OddsCollector:
             return
         if events is None:
             return
+
+        if self.debug_books:
+            raw_books: dict[str, str] = {}
+            for event in events:
+                if not isinstance(event, dict):
+                    continue
+                for bookie in event.get("bookmakers") or []:
+                    if not isinstance(bookie, dict):
+                        continue
+                    raw_key = str(bookie.get("key") or "").strip()
+                    if not raw_key:
+                        continue
+                    raw_title = str(bookie.get("title") or bookie.get("name") or "").strip()
+                    if raw_key not in raw_books or (raw_title and not raw_books[raw_key]):
+                        raw_books[raw_key] = raw_title
+            if raw_books:
+                detail = ", ".join(
+                    f"{key}({title or key}) -> {canonical_bookmaker(key) or 'ignorado'}"
+                    for key, title in sorted(raw_books.items())
+                )
+                print(f"  [DEBUG] Bookmakers API: {detail}")
+            else:
+                print("  [DEBUG] Bookmakers API: sin bookmakers en la respuesta.")
 
         matched = 0
         stored = {book: 0 for book in CANONICAL_BOOKS}

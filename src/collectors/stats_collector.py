@@ -41,6 +41,39 @@ HTTP_TIMEOUT = 20
 _SOFA_PAUSED = False
 
 
+def _load_config_league_dict() -> dict:
+    """Lee config/league_dict.json para combinar el catálogo FBref local."""
+    path = CONFIG_DIR / "league_dict.json"
+    try:
+        with path.open(encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        str(league_id): meta
+        for league_id, meta in data.items()
+        if isinstance(meta, dict)
+    }
+
+
+CONFIG_LEAGUE_DICT = _load_config_league_dict()
+
+
+def _fbref_league_map() -> dict[str, str]:
+    """Combina el catálogo base de soccerdata con las entradas FBref de config."""
+    try:
+        mapping = dict(sd.FBref._all_leagues())
+    except Exception:
+        mapping = {}
+    for league_id, meta in CONFIG_LEAGUE_DICT.items():
+        fbref_name = meta.get("FBref")
+        if isinstance(fbref_name, str) and fbref_name.strip():
+            mapping[league_id] = fbref_name.strip()
+    return mapping
+
+
 class SofascoreBlocked(RuntimeError):
     """Sofascore rechazó la petición (403/429). Corta la corrida de forma ordenada."""
 
@@ -303,12 +336,13 @@ def _http_json(url: str) -> dict | None:
 
 
 class SafeFBref(sd.FBref):
-    """FBref con descargas controladas: timeout, sin URLs en logs y guardado de caché."""
+    """FBref con navegador controlado: timeout, sin URLs en logs y guardado de caché."""
 
     @classmethod
     def _all_leagues(cls) -> dict[str, str]:
-        # soccerdata busca la clave con el nombre de la subclase; reutilizamos el catálogo FBref.
-        return sd.FBref._all_leagues()
+        # soccerdata busca la clave con el nombre de la subclase; combinamos
+        # el catálogo base con las ligas declaradas en config/league_dict.json.
+        return _fbref_league_map()
 
     def _download_and_save(
         self,
@@ -316,34 +350,88 @@ class SafeFBref(sd.FBref):
         filepath: Path | None = None,
         var: str | None = None,
     ) -> io.BytesIO:
-        headers = {
-            "User-Agent": "Mozilla/5.0",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        }
-        resp = _http_request(url, headers)
-        status = int(getattr(resp, "status_code", 0) or 0)
-        if status != 200:
-            raise ConnectionError(f"HTTP {status}")
-        payload = getattr(resp, "content", b"") or b""
-        if not payload:
-            raise ConnectionError("Respuesta vacia de FBref")
-        if var is not None:
-            names = "|".join([var] if isinstance(var, str) else list(var))
-            pattern = rb"(" + names.encode("utf-8") + rb")[\s\t]*=[\s\t]*JSON\.parse\('(.*)'\)"
-            results = re.findall(pattern, payload)
-            data = {
-                key.decode("unicode_escape"): json.loads(value.decode("unicode_escape"))
-                for key, value in results
-            }
-            payload = json.dumps(data).encode("utf-8")
-        if not self.no_store and filepath is not None:
+        driver = getattr(self, "_driver", None)
+        if driver is None:
             try:
-                filepath.parent.mkdir(parents=True, exist_ok=True)
-                filepath.write_bytes(payload)
-            except OSError:
+                driver = self._init_webdriver()
+                self._driver = driver
+            except Exception as exc:
+                raise ConnectionError("No se pudo iniciar el navegador para FBref") from exc
+        try:
+            driver.set_page_load_timeout(HTTP_TIMEOUT)
+        except Exception:
+            pass
+
+        last_error: Exception | None = None
+        for attempt in range(3):
+            try:
+                driver.get(url)
+                time.sleep(min(float(getattr(self, "rate_limit", 0) or 0), 7.0))
+                try:
+                    page_source = self._validate_page(url)
+                except Exception as exc:
+                    if "CAPTCHA" in str(exc) and attempt < 2:
+                        try:
+                            self.solve_captcha()
+                        except Exception:
+                            pass
+                        try:
+                            driver.get(url)
+                        except Exception:
+                            pass
+                        time.sleep(2.0)
+                        page_source = self._validate_page(url)
+                    else:
+                        raise
+                payload = page_source.encode("utf-8")
+                if var is not None:
+                    names = "|".join([var] if isinstance(var, str) else list(var))
+                    pattern = rb"(" + names.encode("utf-8") + rb")[\s\t]*=[\s\t]*JSON\.parse\('(.*)'\)"
+                    results = re.findall(pattern, payload)
+                    data = {
+                        key.decode("unicode_escape"): json.loads(value.decode("unicode_escape"))
+                        for key, value in results
+                    }
+                    payload = json.dumps(data).encode("utf-8")
+                if not self.no_store and filepath is not None:
+                    try:
+                        filepath.parent.mkdir(parents=True, exist_ok=True)
+                        filepath.write_bytes(payload)
+                    except OSError:
+                        pass
+                return io.BytesIO(payload)
+            except Exception as exc:
+                last_error = exc
+                if attempt >= 2:
+                    break
+                try:
+                    driver.quit()
+                except Exception:
+                    pass
+                if hasattr(self, "_driver"):
+                    del self._driver
+                time.sleep(2.0 + attempt * 2.0)
+                try:
+                    driver = self._init_webdriver()
+                    self._driver = driver
+                    driver.set_page_load_timeout(HTTP_TIMEOUT)
+                except Exception:
+                    break
+        detail = public_error(last_error) if last_error is not None else "sin respuesta"
+        raise ConnectionError(f"FBref no respondio ({detail})")
+
+    def close(self) -> None:
+        """Cierra el navegador asociado para no dejar procesos abiertos."""
+        driver = getattr(self, "_driver", None)
+        if driver is not None:
+            try:
+                driver.quit()
+            except Exception:
                 pass
-        time.sleep(self.rate_limit)
-        return io.BytesIO(payload)
+            try:
+                del self._driver
+            except AttributeError:
+                pass
 
 
 class SafeSofascore(sd.Sofascore):
@@ -431,21 +519,25 @@ class StatsCollector:
         if not LEAGUES_CONFIG.get(league_id, {}).get("fbref"):
             return False
         try:
-            return league_id in SafeFBref.available_leagues()
+            return league_id in _fbref_league_map()
         except Exception:
             return False
 
     def _read_fbref(self, league_id: str, season: str):
         if not self._fbref_supports(league_id):
             return None, None
+        fbref = None
         try:
             fbref = SafeFBref(leagues=league_id, seasons=season)
             schedule = fbref.read_schedule().reset_index()
         except Exception as exc:
             print(f"[WARN] FBref no resolvio {league_id} ({public_error(exc)}).")
+            if fbref is not None:
+                fbref.close()
             return None, None
         if schedule is None or schedule.empty:
             print(f"[WARN] FBref no trajo fixture para {league_id}.")
+            fbref.close()
             return None, None
         return fbref, schedule
 
@@ -517,34 +609,38 @@ class StatsCollector:
 
         pending.sort(key=lambda item: item["date"], reverse=True)
         batch = pending[:max_new_matches]
-        for idx, item in enumerate(batch, start=1):
-            if source == "Sofascore" and _SOFA_PAUSED:
-                print("  -> Descarga Sofascore detenida por bloqueo previo.")
-                break
-            print(f"  -> [{idx}/{len(batch)}] Box-score {item['match_id']}...")
-            if source == "FBref" and fbref is not None:
-                self._ingest_match_boxscore(
-                    fbref,
-                    item["match_id"],
-                    item["home_id"],
-                    item["away_id"],
-                    item["home_goals"],
-                    item["away_goals"],
-                    item["home_xg"],
-                    item["away_xg"],
-                )
-                time.sleep(2.5)
-            else:
-                self._ingest_sofascore_lineup(
-                    item["event_id"],
-                    item["match_id"],
-                    item["home_id"],
-                    item["away_id"],
-                    item["home_goals"],
-                    item["away_goals"],
-                )
-                time.sleep(1.0)
-        self.conn.commit()
+        try:
+            for idx, item in enumerate(batch, start=1):
+                if source == "Sofascore" and _SOFA_PAUSED:
+                    print("  -> Descarga Sofascore detenida por bloqueo previo.")
+                    break
+                print(f"  -> [{idx}/{len(batch)}] Box-score {item['match_id']}...")
+                if source == "FBref" and fbref is not None:
+                    self._ingest_match_boxscore(
+                        fbref,
+                        item["match_id"],
+                        item["home_id"],
+                        item["away_id"],
+                        item["home_goals"],
+                        item["away_goals"],
+                        item["home_xg"],
+                        item["away_xg"],
+                    )
+                    time.sleep(2.5)
+                else:
+                    self._ingest_sofascore_lineup(
+                        item["event_id"],
+                        item["match_id"],
+                        item["home_id"],
+                        item["away_id"],
+                        item["home_goals"],
+                        item["away_goals"],
+                    )
+                    time.sleep(1.0)
+            self.conn.commit()
+        finally:
+            if fbref is not None:
+                fbref.close()
 
     def _needs_boxscore(self, match_id: str) -> bool:
         row = self.conn.execute(

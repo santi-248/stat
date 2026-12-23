@@ -172,15 +172,19 @@ def evaluate_player_props(
 ) -> list[dict]:
     """
     Calcula frecuencias empíricas y probabilidad Poisson para mercados de jugadores
-    (remates, remates al arco, faltas cometidas) en apariciones de >= 45 min.
+    (remates, remates al arco, faltas cometidas/recibidas y tarjetas amarillas)
+    en apariciones de >= 45 min.
     """
     if player_df.empty:
         return []
 
+    # (columna, etiqueta, líneas, frecuencia mínima opcional)
     props_specs = [
-        ("shots", "Remates", [0.5, 1.5, 2.5]),
-        ("shots_on_target", "Remates al arco", [0.5, 1.5]),
-        ("fouls_committed", "Faltas cometidas", [0.5, 1.5]),
+        ("shots", "Remates", [0.5, 1.5, 2.5], None),
+        ("shots_on_target", "Remates al arco", [0.5, 1.5], None),
+        ("fouls_committed", "Faltas cometidas", [0.5, 1.5], None),
+        ("fouls_drawn", "Faltas recibidas", [0.5, 1.5], None),
+        ("yellow_cards", "Tarjetas amarillas", [0.5], 0.35),
     ]
 
     results = []
@@ -190,7 +194,7 @@ def evaluate_player_props(
             continue
 
         avg_min = round(float(grp["minutes"].mean()), 1)
-        for col, label, lines in props_specs:
+        for col, label, lines, min_freq in props_specs:
             if col not in grp.columns:
                 continue
             try:
@@ -203,6 +207,8 @@ def evaluate_player_props(
             for line in lines:
                 hits = int((grp[col] > line).sum())
                 emp_prob = hits / n
+                if min_freq is not None and emp_prob < min_freq:
+                    continue
                 pois_prob = float(1.0 - poisson.cdf(int(line), mean_val))
                 prob_model = round(0.55 * emp_prob + 0.45 * pois_prob, 4)
 
@@ -252,7 +258,7 @@ def evaluate_player_props(
                         "hit": bool(numeric_val > line) if numeric_val is not None else False,
                     })
 
-                if prob_model >= 0.50:
+                if min_freq is not None or prob_model >= 0.50:
                     results.append({
                         "team": team_name,
                         "player": player_name,
