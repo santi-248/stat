@@ -23,7 +23,10 @@ __pycache__/
 soccerdata/
 downloaded_files/
 
-# Archivos temporales de SQLite
+# Archivos temporales de SQLite y base persistida en GitHub Releases
+data/stat.db
+data/stat-prev.db
+data/stat.db.sha256
 *.db-journal
 *.db-wal
 *.db-shm
