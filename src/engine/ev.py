@@ -141,7 +141,7 @@ def _worthy(
 
 
 def _pick_id(match_id: str, entity: str, market: str) -> str:
-    raw = f"{match_id}|{entity}|{market}".encode("utf-8")
+    raw = f"{match_id}|{entity}|{market}".encode()
     return hashlib.sha1(raw).hexdigest()[:12]
 
 

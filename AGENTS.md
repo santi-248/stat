@@ -3,21 +3,30 @@
 ## 1. Propósito y Alcance
 - `stat` es una aplicación web abierta y gratuita para análisis estadístico de fútbol y detección de Expected Value (EV+).
 - Competiciones objetivo: Premier League, LaLiga, Serie A, Ligue 1, UEFA Champions League, Europa League, Conference League, Liga Profesional Argentina, Copa Argentina, Brasileirão Série A, Copa do Brasil, CONMEBOL Libertadores y CONMEBOL Sudamericana.
-- Casas de apuestas de referencia: **Bet365**, **Betano**, **1xBet** (vía API) y **BetWarrior** (simulación manual editable en interfaz).
+- Alcance inicial MVP (ver `docs/PLAN_STAT.md`): Premier League, LaLiga, Serie A, Ligue 1, Liga Profesional y Brasileirão.
+- Casas de apuestas de referencia: **Bet365**, **Betano**, **1xBet** (vía API, solo si tienen cuota real) y **BetWarrior** (simulación manual editable en interfaz, vacía por defecto).
 
 ## 2. Reglas de Seguridad Obligatorias
 - **SQL Injection:** Todas las consultas a SQLite deben usar parámetros `?`. Si se interpolan nombres de tablas o columnas dinámicas, validarlos estrictamente contra una whitelist explícita.
-- **XSS / Inyección HTML:** Nunca renderizar strings provenientes de la base de datos o APIs externas dentro de `st.markdown(..., unsafe_allow_html=True)` sin sanitizar previamente con `html.escape()`.
-- **Gestión de secretos:** Jamás hardcodear API keys. Leer exclusivamente desde `os.getenv()` o `st.secrets`.
-- **Resiliencia y validación:** Validar rangos numéricos en inputs de usuario (cuotas > 1.01, ventanas > 0), fijar `timeout` en toda petición HTTP externa y capturar excepciones sin exponer trazas internas ni rutas del servidor en la UI.
+- **XSS / Inyección HTML:**
+  - En Python/Streamlit legacy: nunca renderizar strings provenientes de la base de datos o APIs externas dentro de `st.markdown(..., unsafe_allow_html=True)` sin sanitizar previamente con `html.escape()`.
+  - En React/Next.js: prohibido usar `dangerouslySetInnerHTML`, `innerHTML` o interpolar strings de JSON externos en URLs sin validar esquema (`https:`/`http:` o rutas relativas seguras). Renderizar siempre como texto escapado por React y validar payloads JSON contra el contrato de datos.
+- **Gestión de secretos:** Jamás hardcodear API keys ni incluirlas en archivos JSON estáticos públicos (`NEXT_PUBLIC_*` prohibido para secretos). Leer exclusivamente desde `os.getenv()` / `st.secrets` / GitHub Actions Secrets.
+- **Resiliencia y validación:** Validar rangos numéricos en inputs de usuario tanto en Python como en React (cuotas `> 1.01`, ventanas `> 0`), fijar `timeout` en toda petición HTTP externa y capturar excepciones sin exponer trazas internas ni rutas del servidor en la UI.
 
-## 3. Sistema de Diseño UI ("Diseño Web Sostenible" + Arquitectura ScoutPicks)
-- **Cero emojis:** Prohibido usar emojis en títulos, botones, etiquetas, tablas o reportes Markdown. Usar tipografía limpia, badges de texto en mayúsculas o íconos SVG minimalistas.
-- **Estética Visual (Editorial / Sustainable Web Design):**
-  - Fondo principal blanco puro (`#FFFFFF`) y superficies secundarias gris mineral suave (`#F7F8F8`).
-  - Contenedores rectangulares con bordes sólidos de alto contraste (`1.5px solid #111111`), esquinas rectas (`border-radius: 0px` o `2px`) y sin sombras difusas (`box-shadow: none`).
-  - Tipografía grotesk limpia (`Space Grotesk` / `Inter` / `Plus Jakarta Sans`) con jerarquía fuerte en mayúsculas para navegación y etiquetas.
-  - Paleta de acentos planos: Cian eléctrico (`#00A8E8`) para bloques informativos destacados, Verde hoja (`#2ECC71`) para métricas de acierto alto (>= 75%) y EV+, y Ámbar (`#F59E0B`) para alertas.
-- **Estructura UX (Inspirada en ScoutPicks sin paywalls):**
-  - Barra superior horizontal de navegación + barra de filtros enmarcada (`Competición`, `Tipo de Pick`, `Ventana Móvil`, `EV% Mínimo`).
-  - Grilla de **Tarjetas de Picks Destacados** (sin bloqueos Pro) mostrando: Entidad (Jugador/Equipo), Competición y Partido, Mercado/Ángulo estadístico, fracción de acierto (`8/10`, `10/10`) con badge de porcentaje, **cuotas comparadas lado a lado de Bet365, Betano y 1xBet** + input rápido para BetWarrior, y un panel desplegable al hacer clic para auditar el historial partido a partido que respalda ese pick.
+## 3. Sistema de Diseño UI y Arquitectura Frontend
+- **App deportiva, modo oscuro, primero celular (360 px) y luego escritorio.**
+- **Paleta de color:**
+  - Fondo principal: `#0E1116`
+  - Superficie (tarjetas/paneles): `#171B22`
+  - Texto principal: `#F2F4F8`
+  - Texto secundario: `#9AA4B2`
+  - Verde (positivo / acierto / confirmado): `#2ED47A`
+  - Cian (informativo / acción / destacado): `#38BDF8`
+  - Ámbar (alerta / datos viejos / revisar): `#F5A623`
+  - Rojo (error / negativo): `#F87171`
+- **Estilo y tipografía:** tarjetas con `border-radius: 14px`, separación generosa, tipografía `Inter` y números tabulares (`font-variant-numeric: tabular-nums`).
+- **Accesibilidad e íconos:** íconos SVG, **sin emojis** en interfaz, botones, tablas ni reportes Markdown. El color nunca es la única señal (acompañar siempre con texto, etiqueta o ícono). Contraste mínimo WCAG AA.
+- **Lenguaje claro:** todo término técnico ("cuota justa", "EV", "muestra", etc.) tiene explicación al tocarlo o pasar el cursor.
+- **Diseño móvil:** sin tablas anchas en celular (usar tarjetas o listas compactas en 360 px, sin scroll horizontal).
+- **Arquitectura:** frontend en **Next.js estático** (exportación estática); **Python** solo para ingesta de datos, base SQLite y motor estadístico que genera JSON públicos. Se mantienen las reglas de seguridad de la sección 2 adaptadas a React.

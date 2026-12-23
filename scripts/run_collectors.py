@@ -2,8 +2,8 @@
 
 import sys
 
-from src.collectors.stats_collector import StatsCollector
 from src.collectors.odds_collector import OddsCollector
+from src.collectors.stats_collector import StatsCollector
 from src.database.db import get_connection
 from src.security import assert_table, load_env, public_error
 
