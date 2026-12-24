@@ -33,6 +33,7 @@ for config_name in ("league_dict.json", "teamname_replacements.json"):
 os.environ["SOCCERDATA_DIR"] = str(SD_CACHE_DIR)
 
 import soccerdata as sd  # noqa: E402
+
 from src.collectors.team_mapper import TeamMapper  # noqa: E402
 from src.database.db import DB_PATH, get_connection, init_db  # noqa: E402
 
